@@ -4,3 +4,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 eval/raw_*.json
+.kiro/
+.vscode/
+drafts/

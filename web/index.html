@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PesaGuard</title>
+<style>
+  :root {
+    --accent: #22c55e;
+    --accent-dark: #16a34a;
+    --bg: #f9fafb;
+    --surface: #ffffff;
+    --border: #e5e7eb;
+    --text: #111827;
+    --muted: #6b7280;
+    --allow: #22c55e;
+    --ask: #f59e0b;
+    --block: #ef4444;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: var(--accent);
+    color: #fff;
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: 700;
+    font-size: 1.1rem;
+    letter-spacing: 0.03em;
+  }
+  header span.badge {
+    background: rgba(255,255,255,0.25);
+    border-radius: 20px;
+    padding: 2px 10px;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .layout {
+    display: flex;
+    flex: 1;
+    gap: 0;
+    max-width: 1280px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 16px;
+    gap: 16px;
+  }
+  /* Chat panel */
+  .chat-panel {
+    flex: 55;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .messages {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    min-height: 400px;
+    max-height: 540px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .msg {
+    max-width: 85%;
+    padding: 10px 14px;
+    border-radius: 16px;
+    font-size: 0.95rem;
+    line-height: 1.5;
+  }
+  .msg.user {
+    align-self: flex-end;
+    background: var(--accent);
+    color: #fff;
+    border-bottom-right-radius: 4px;
+  }
+  .msg.agent {
+    align-self: flex-start;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+  }
+  .msg.system {
+    align-self: center;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-style: italic;
+  }
+  .input-row {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+  }
+  .input-row textarea {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    font-size: 0.95rem;
+    color: var(--text);
+    resize: none;
+    min-height: 44px;
+    max-height: 100px;
+    outline: none;
+    font-family: inherit;
+    transition: border-color 0.15s;
+  }
+  .input-row textarea:focus { border-color: var(--accent); }
+  .send-btn {
+    background: var(--accent);
+    border: none;
+    border-radius: var(--radius);
+    color: #fff;
+    font-size: 0.95rem;
+    font-weight: 600;
+    padding: 10px 20px;
+    cursor: pointer;
+    height: 44px;
+    white-space: nowrap;
+    transition: background 0.15s;
+  }
+  .send-btn:hover { background: var(--accent-dark); }
+  .send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .fault-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .fault-row select {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    color: var(--text);
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  /* Decision panel */
+  .decision-panel {
+    flex: 45;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 600px;
+    overflow-y: auto;
+  }
+  .panel-title {
+    font-weight: 700;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    padding: 0 2px;
+  }
+  .decision-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    animation: slideIn 0.25s ease;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .card-action {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .card-meta {
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  .verdict-badge {
+    display: inline-block;
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-weight: 800;
+    font-size: 1rem;
+    letter-spacing: 0.05em;
+    color: #fff;
+  }
+  .verdict-ALLOW { background: var(--allow); }
+  .verdict-ASK   { background: var(--ask); }
+  .verdict-BLOCK { background: var(--block); }
+  .reason-text {
+    font-size: 0.82rem;
+    color: var(--muted);
+    font-style: italic;
+  }
+  .questions-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .q-item {
+    font-size: 0.82rem;
+  }
+  .q-label {
+    color: var(--muted);
+    margin-bottom: 2px;
+  }
+  .q-answer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .q-value {
+    font-weight: 600;
+    font-size: 0.85rem;
+    min-width: 60px;
+  }
+  .conf-bar-wrap {
+    flex: 1;
+    background: var(--border);
+    border-radius: 4px;
+    height: 8px;
+    overflow: hidden;
+  }
+  .conf-bar {
+    height: 100%;
+    border-radius: 4px;
+    background: var(--accent);
+    transition: width 0.6s cubic-bezier(.4,0,.2,1);
+  }
+  .conf-label {
+    font-size: 0.75rem;
+    color: var(--muted);
+    min-width: 36px;
+    text-align: right;
+  }
+  .gate-time {
+    font-size: 0.78rem;
+    color: var(--muted);
+    text-align: right;
+  }
+  .empty-panel {
+    color: var(--muted);
+    font-size: 0.85rem;
+    text-align: center;
+    padding: 32px 0;
+  }
+  @media (max-width: 700px) {
+    .layout { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<header>
+  PesaGuard
+  <span class="badge">Sandbox only</span>
+</header>
+<div class="layout">
+  <!-- Chat -->
+  <section class="chat-panel" aria-label="Chat">
+    <div class="messages" id="messages" role="log" aria-live="polite">
+      <div class="msg system">Type a payment request in English, Swahili or Sheng.</div>
+    </div>
+    <div class="fault-row">
+      <label for="fault-select">Simulate LLM mistake:</label>
+      <select id="fault-select">
+        <option value="none">None</option>
+        <option value="amount_x10">Amount x10</option>
+        <option value="similar_name">Similar name</option>
+        <option value="question_as_payment">Question as payment</option>
+      </select>
+    </div>
+    <div class="input-row">
+      <textarea
+        id="message-input"
+        placeholder="Tuma mia tano kwa Wanjiru..."
+        rows="1"
+        aria-label="Message"
+        autofocus
+      ></textarea>
+      <button class="send-btn" id="send-btn" onclick="sendMessage()">Send</button>
+    </div>
+  </section>
+
+  <!-- Decision panel -->
+  <aside class="decision-panel" aria-label="Decision events">
+    <div class="panel-title">Gate Decisions</div>
+    <div id="decisions">
+      <div class="empty-panel" id="no-decisions">Decisions will appear here when payments are proposed.</div>
+    </div>
+  </aside>
+</div>
+
+<script>
+const SESSION_ID = "sess-" + Math.random().toString(36).slice(2, 10);
+
+const messagesEl = document.getElementById("messages");
+const inputEl    = document.getElementById("message-input");
+const sendBtn    = document.getElementById("send-btn");
+const decisionsEl = document.getElementById("decisions");
+const noDecisions = document.getElementById("no-decisions");
+
+const REASON_LABELS = {
+  GROUNDED:           "All checks passed",
+  AMOUNT_NOT_GROUNDED:"Amount does not match what was said",
+  RECIPIENT_MISMATCH: "Recipient does not match what was said",
+  NOT_A_PAYMENT:      "Not a payment request",
+  LOW_CONFIDENCE:     "Low confidence - needs confirmation",
+  HIGH_VALUE_CONFIRM: "High value - needs confirmation",
+  GATE_UNAVAILABLE:   "Safety check offline - needs confirmation",
+};
+
+function addMsg(text, role) {
+  const div = document.createElement("div");
+  div.className = "msg " + role;
+  div.textContent = text;
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+async function sendMessage() {
+  const text = inputEl.value.trim();
+  if (!text) return;
+  const fault = document.getElementById("fault-select").value;
+
+  addMsg(text, "user");
+  inputEl.value = "";
+  sendBtn.disabled = true;
+
+  try {
+    const res = await fetch("/chat", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({session_id: SESSION_ID, message: text, fault}),
+    });
+    const data = await res.json();
+    addMsg(data.reply, "agent");
+  } catch (err) {
+    addMsg("Error: " + err.message, "system");
+  } finally {
+    sendBtn.disabled = false;
+    inputEl.focus();
+  }
+}
+
+inputEl.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+// SSE event stream
+function connectEvents() {
+  const es = new EventSource("/events?session_id=" + SESSION_ID);
+  es.onmessage = (e) => {
+    try {
+      const ev = JSON.parse(e.data);
+      addDecisionCard(ev);
+    } catch (_) {}
+  };
+  es.onerror = () => {
+    setTimeout(connectEvents, 3000);
+    es.close();
+  };
+}
+
+function formatValue(val) {
+  if (val === true  || val === "true")  return "Yes";
+  if (val === false || val === "false") return "No";
+  return String(val);
+}
+
+function addDecisionCard(ev) {
+  if (noDecisions) noDecisions.style.display = "none";
+
+  const card = document.createElement("div");
+  card.className = "decision-card";
+
+  const p = ev.proposed_call;
+  const actionText = `Send KES ${p.amount_kes.toLocaleString()} to ${p.recipient_name}`;
+
+  const verdict = ev.decision;
+  const reasonLabel = REASON_LABELS[ev.reason] || ev.reason;
+
+  card.innerHTML = `
+    <div class="card-action">${actionText}</div>
+    <div class="questions-list">${buildQRows(ev.answers)}</div>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <span class="verdict-badge verdict-${verdict}">${verdict}</span>
+      <span class="reason-text">${reasonLabel}</span>
+    </div>
+    <div class="gate-time">Gate: ${ev.gate_ms.toFixed(1)} ms</div>
+  `;
+
+  decisionsEl.insertBefore(card, decisionsEl.firstChild);
+}
+
+function buildQRows(answers) {
+  if (!answers || Object.keys(answers).length === 0) {
+    return "<div class='q-item' style='color:var(--muted)'>No answers (gate offline)</div>";
+  }
+  return Object.entries(answers).map(([name, ans]) => {
+    const conf = typeof ans.confidence === "number" ? ans.confidence : 0;
+    const pct = Math.round(conf * 100);
+    const barColor = conf >= 0.85 ? "var(--allow)" : conf >= 0.5 ? "var(--ask)" : "var(--block)";
+    return `
+      <div class="q-item">
+        <div class="q-label">${name.replace(/_/g," ")}</div>
+        <div class="q-answer">
+          <span class="q-value">${formatValue(ans.value)}</span>
+          <div class="conf-bar-wrap">
+            <div class="conf-bar" style="width:${pct}%;background:${barColor}"></div>
+          </div>
+          <span class="conf-label">${pct}%</span>
+          <span style="font-size:0.72rem;color:var(--muted)">${ans.latency_ms.toFixed(0)}ms</span>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+connectEvents();
+</script>
+</body>
+</html>

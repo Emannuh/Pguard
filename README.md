@@ -1,0 +1,56 @@
+# PesaGuard
+
+PesaGuard is a conversational M-Pesa payments agent for Kenya. A user types a request in English, Swahili or Sheng ("Tuma mia tano kwa Wanjiru") and a Strands agent proposes a `send_money` call. Before the tool runs, a grounded gate asks Strands Decider 2B -- a local typed classifier -- whether the proposed arguments match what the user said, and returns ALLOW, ASK, or BLOCK.
+
+**Sandbox only. No real money, no real phone numbers.**
+
+---
+
+## 60-second quick start (Git Bash)
+
+```bash
+# 1. Start the Decider (in a separate terminal)
+strands-decider serve <your-checkpoint> --port 8000
+
+# 2. Copy and fill in your settings
+cp .env.example .env
+# Edit .env: set AWS_PROFILE, AWS_REGION, BEDROCK_MODEL_ID
+
+# 3. Start the web server
+venv/Scripts/python -m uvicorn pesaguard.server:app --port 8080
+
+# 4. Open the UI
+start http://localhost:8080
+```
+
+---
+
+## Demo
+
+<!-- demo.gif -->
+
+---
+
+## Benchmark results
+
+See [eval/results.md](eval/results.md) if available after running the benchmark.
+
+To run:
+
+```bash
+venv/Scripts/python eval/benchmark.py
+```
+
+---
+
+## Reusable pattern
+
+See [patterns/grounded-tool-call/README.md](patterns/grounded-tool-call/README.md) for how to adapt the grounded gate to flight booking, refunds, outgoing email, or any other tool where argument accuracy matters.
+
+---
+
+## Notes
+
+- Sandbox only: Daraja calls go to `sandbox.safaricom.co.ke` only.
+- Contacts and transaction history are fictional.
+- Set `PAYMENT_MODE=mock` (default) to skip all network calls.
