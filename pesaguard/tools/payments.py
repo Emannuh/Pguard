@@ -73,9 +73,33 @@ def _daraja_payment(recipient_id: str, amount_kes: int) -> dict[str, Any]:
     }
 
 
-def execute_payment(recipient_id: str, amount_kes: int) -> dict[str, Any]:
-    """Execute a payment in mock or Daraja sandbox mode."""
+class PaymentRefused(Exception):
+    """Raised when a payment breaks a hard limit at execution time."""
+
+    def __init__(self, reason: str, message: str) -> None:
+        super().__init__(message)
+        self.reason = reason
+        self.message = message
+
+
+def execute_payment(recipient_id: str, amount_kes: int, session_id: str) -> dict[str, Any]:
+    """Execute a payment in mock or Daraja sandbox mode.
+
+    Hard limits are re-checked here regardless of what the gate decided, so this
+    function is the last line of defence and never trusts its caller.
+    """
+    from .. import session_store
+    from ..guard.limits import check_hard_limits, coerce_amount
+
     cfg = get_settings()
+    violation = check_hard_limits(recipient_id, amount_kes, session_id, cfg)
+    if violation:
+        raise PaymentRefused(violation.reason, violation.message)
+    amount = coerce_amount(amount_kes)
+
     if cfg.payment_mode == "daraja_sandbox":
-        return _daraja_payment(recipient_id, amount_kes)
-    return _mock_payment(recipient_id, amount_kes)
+        result = _daraja_payment(recipient_id, amount)
+    else:
+        result = _mock_payment(recipient_id, amount)
+    session_store.record_payment(session_id, recipient_id, amount)
+    return result

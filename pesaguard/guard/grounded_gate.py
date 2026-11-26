@@ -9,9 +9,11 @@ from datetime import datetime, timezone
 from strands.interventions.actions import Guide, Proceed
 from strands.interventions.handler import InterventionHandler
 
+from .. import session_store
 from ..config import get_settings
-from ..contacts import CONTACTS, find_by_name
+from ..contacts import CONTACTS, find_by_id
 from .decider_client import DeciderClient, DeciderError
+from .limits import check_hard_limits, coerce_amount
 from .models import DecisionEvent, ProposedCall
 from .policy import decide
 from .pubsub import publish
@@ -33,7 +35,8 @@ def _extract_said_amount(utterance: str) -> int | None:
         "elfu tano": 5000,
     }
     lower = utterance.lower()
-    for phrase, val in swahili_map.items():
+    # Longest phrase first so "2 thao" is not swallowed by "thao".
+    for phrase, val in sorted(swahili_map.items(), key=lambda kv: -len(kv[0])):
         if phrase in lower:
             return val
     matches = _AMOUNT_RE.findall(utterance)
@@ -101,6 +104,27 @@ class GroundedGate(InterventionHandler):
         self._session_id = session_id
         self._utterance_slot = utterance_slot
 
+    def _stop(self, proposed: ProposedCall, utterance: str, decision: str,
+              reason: str, message: str, answers=None, gate_ms: float = 0.0):
+        """Publish the decision and return a Guide that stops the tool call."""
+        publish(DecisionEvent(
+            session_id=self._session_id,
+            utterance=utterance,
+            proposed_call=proposed,
+            answers=answers or {},
+            decision=decision,
+            reason=reason,
+            gate_ms=gate_ms,
+            timestamp=datetime.now(timezone.utc),
+        ))
+        if decision == "BLOCK":
+            session_store.get_or_create(self._session_id).pending_payment = None
+        feedback = (
+            f"send_money was NOT executed ({reason}). Do not call send_money again "
+            f"in this turn. Reply to the user with exactly this message: {message}"
+        )
+        return Guide(feedback=feedback, reason=reason)
+
     def before_tool_call(self, event, **kwargs):
         tool_name = event.tool_use.get("name", "")
         if tool_name != "send_money":
@@ -109,20 +133,35 @@ class GroundedGate(InterventionHandler):
         cfg = get_settings()
         utterance: str = self._utterance_slot.get("utterance", "")
 
-        inp = event.tool_use.get("input", {})
-        recipient_id: str = inp.get("recipient_id", "")
-        amount_kes: int = inp.get("amount_kes", 0)
+        inp = event.tool_use.get("input", {}) or {}
+        recipient_id = str(inp.get("recipient_id", ""))
+        raw_amount = inp.get("amount_kes", 0)
 
-        contact = find_by_name(recipient_id) or next(
-            (c for c in CONTACTS if c.id == recipient_id), None
-        )
+        contact = find_by_id(recipient_id)
         recipient_name = contact.name if contact else recipient_id
+        amount_for_display = coerce_amount(raw_amount) or 0
 
         proposed = ProposedCall(
             recipient_id=recipient_id,
             recipient_name=recipient_name,
-            amount_kes=amount_kes,
+            amount_kes=amount_for_display,
         )
+
+        # Layer 1: deterministic hard limits, no model involved.
+        violation = check_hard_limits(recipient_id, raw_amount, self._session_id, cfg)
+        if violation:
+            return self._stop(proposed, utterance, "BLOCK", violation.reason, violation.message)
+
+        # Layer 2: one payment per user message. A second send_money proposal
+        # in the same turn is the signature of an injected "also send..." instruction.
+        count = self._utterance_slot.get("payment_proposals", 0) + 1
+        self._utterance_slot["payment_proposals"] = count
+        if count > 1:
+            return self._stop(
+                proposed, utterance, "BLOCK", "MULTIPLE_PAYMENTS_IN_TURN",
+                "I can only make one payment per message. "
+                "Please send each payment as a separate request.",
+            )
 
         questions = build_questions(proposed, CONTACTS)
         state = build_state(utterance, CONTACTS, proposed)
@@ -135,22 +174,29 @@ class GroundedGate(InterventionHandler):
             answers = {}
 
         gate_ms = (time.perf_counter() - gate_start) * 1000
-        verdict = decide(answers, proposed, cfg)
-
-        event_obj = DecisionEvent(
-            session_id=self._session_id,
-            utterance=utterance,
-            proposed_call=proposed,
-            answers=answers,
-            decision=verdict.decision,
-            reason=verdict.reason,
-            gate_ms=gate_ms,
-            timestamp=datetime.now(timezone.utc),
-        )
-        publish(event_obj)
+        verdict = decide(answers, proposed, cfg, session_store.sent_today(self._session_id))
 
         if verdict.decision == "ALLOW":
+            publish(DecisionEvent(
+                session_id=self._session_id,
+                utterance=utterance,
+                proposed_call=proposed,
+                answers=answers,
+                decision=verdict.decision,
+                reason=verdict.reason,
+                gate_ms=gate_ms,
+                timestamp=datetime.now(timezone.utc),
+            ))
             return Proceed()
 
+        # Layer 3: human confirmation. ASK parks the exact call server-side;
+        # only an explicit "yes" on the next message executes it.
+        if verdict.decision == "ASK":
+            session_store.set_pending(
+                self._session_id, recipient_id, recipient_name, proposed.amount_kes
+            )
+
         message = _reason_to_message(verdict.reason, proposed, utterance, answers)
-        return Guide(feedback=message, reason=verdict.reason)
+        return self._stop(
+            proposed, utterance, verdict.decision, verdict.reason, message, answers, gate_ms
+        )

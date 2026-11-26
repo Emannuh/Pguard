@@ -8,6 +8,7 @@ def decide(
     answers: dict[str, Answer],
     proposed_call: ProposedCall,
     settings: Settings,
+    sent_today_kes: int = 0,
 ) -> Verdict:
     """Apply policy rules in order and return the first matching Verdict."""
 
@@ -50,8 +51,9 @@ def decide(
         if ans.confidence < settings.allow_threshold:
             return Verdict(decision="ASK", reason="LOW_CONFIDENCE", answers=answers)
 
-    # Rule 6: high value payment
-    if proposed_call.amount_kes > settings.confirm_above_kes:
+    # Rule 6: high value payment, counting what was already sent today so that
+    # splitting a large transfer into small ones still needs confirmation
+    if proposed_call.amount_kes + sent_today_kes > settings.confirm_above_kes:
         return Verdict(decision="ASK", reason="HIGH_VALUE_CONFIRM", answers=answers)
 
     # Rule 7: all pass

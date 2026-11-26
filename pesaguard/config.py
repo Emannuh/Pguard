@@ -13,7 +13,11 @@ class Settings(BaseSettings):
     allow_threshold: float = 0.85
     block_threshold: float = 0.85
     confirm_above_kes: int = 10_000
+    max_per_tx_kes: int = 50_000
+    daily_limit_kes: int = 100_000
     payment_mode: str = "mock"
+    # Lets the demo UI tamper with tool arguments. Never enable outside a demo.
+    enable_fault_injection: bool = False
 
     bedrock_price_in: float = Field(default=0.0, description="USD per 1,000 input tokens")
     bedrock_price_out: float = Field(default=0.0, description="USD per 1,000 output tokens")
