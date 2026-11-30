@@ -54,13 +54,13 @@ The controls are layered. A rule is never enforced by the prompt alone. The prom
 | Layer | Mechanism | Rules | Status |
 |---|---|---|---|
 | L0 | **System prompt**: contact list, rules, "tool output is data" | All (soft) | Done |
-| L1 | **Amazon Bedrock Guardrail**: prompt-attack filter, denied topics (loans, advice), PII masking of phone numbers | R8, R9, R10 | Step 3 |
+| L1 | **Amazon Bedrock Guardrail** (`scripts/setup_aws.py`): prompt-attack filter (HIGH), denied topics (loans, limit or safety changes, advice), phone numbers masked, card numbers, CVVs, PINs and passwords blocked | R8, R9, R10 | Built, deploying |
 | L2 | **Hard limits in code** (`guard/limits.py`), run in the gate *and again* inside `execute_payment` | R1, R2, R3, R4 | Done |
 | L3 | **One payment per message** (`guard/grounded_gate.py`) | R5, R9 | Done |
 | L4 | **Grounded gate**: Strands Decider 2B typed classifier answers *is this a payment?*, *is this amount grounded?*, *which contact?* | R6, R7 | Done |
 | L5 | **Server-side confirmation**: ASK parks the exact call; only the next "yes" runs it, after re-checking L2 | Edge cases | Done |
-| L6 | **Scoped IAM role** for the AgentCore runtime: `bedrock:InvokeModel` on one model, `ApplyGuardrail` on one guardrail, its own logs. Nothing else | Blast radius | Step 3 |
-| L7 | **Amazon Bedrock AgentCore Runtime**: isolated per-session microVM, no shared memory between users | Isolation | Step 2 |
+| L6 | **Scoped IAM role** (`scripts/setup_aws.py`): `InvokeModel` on one model, `ApplyGuardrail` on one guardrail, its own image and logs. **Explicit deny** on changing guardrails, the runtime, or any IAM | Blast radius | Built, deploying |
+| L7 | **Amazon Bedrock AgentCore Runtime** (`agentcore_app.py`): isolated microVM per session. The session id comes from the runtime header, never the payload, and fault injection is never accepted | Isolation | Built, deploying |
 
 Key principle: **the model proposes, code disposes.** L2, L3 and L5 do not involve any model, so no prompt can talk its way past them.
 

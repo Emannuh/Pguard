@@ -5,9 +5,12 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    aws_profile: str = "default"
+    # Empty in AgentCore: the runtime's IAM execution role supplies credentials.
+    aws_profile: str = ""
     aws_region: str = "us-east-1"
     bedrock_model_id: str = ""
+    guardrail_id: str = ""
+    guardrail_version: str = ""
 
     decider_url: str = "http://localhost:8000"
     allow_threshold: float = 0.85

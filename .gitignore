@@ -7,3 +7,6 @@ eval/raw_*.json
 .kiro/
 .vscode/
 drafts/
+.aws-setup.json
+.bedrock_agentcore.yaml
+.bedrock_agentcore/

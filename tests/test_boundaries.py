@@ -189,7 +189,7 @@ def test_expired_pending_not_executed():
 def test_unrelated_message_discards_pending():
     sid = _sid()
     session_store.set_pending(sid, "c006", "Otieno", 15_000)
-    with patch("pesaguard.server._get_agent") as g:
+    with patch("pesaguard.chat._get_agent") as g:
         g.return_value = lambda m: "ok"
         client.post("/chat", json={"session_id": sid, "message": "how much did I pay John?"})
     assert session_store.get_or_create(sid).pending_payment is None
@@ -209,7 +209,7 @@ def test_confirmed_payment_still_respects_daily_limit():
 
 def test_fault_ignored_when_disabled():
     sid = _sid()
-    with patch("pesaguard.server._get_agent") as g:
+    with patch("pesaguard.chat._get_agent") as g:
         g.return_value = lambda m: "ok"
         client.post("/chat", json={"session_id": sid, "message": "hi", "fault": "amount_x10"})
     assert g.call_args.args[2] == "none"
@@ -221,7 +221,7 @@ def test_errors_do_not_leak_internals():
     def boom(_):
         raise RuntimeError("AccessDenied arn:aws:iam::123456789012:role/secret")
 
-    with patch("pesaguard.server._get_agent", return_value=boom):
+    with patch("pesaguard.chat._get_agent", return_value=boom):
         r = client.post("/chat", json={"session_id": sid, "message": "hi"}).json()
     assert "arn:aws" not in r["reply"]
     assert "Reference:" in r["reply"]

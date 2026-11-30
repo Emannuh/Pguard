@@ -1,6 +1,6 @@
 # Stress test results (offline)
 
-Run: 2026-11-26 11:39 UTC. **9/9 passed.**
+Run: 2026-11-30 09:04 UTC. **9/9 passed.**
 
 Offline mode: Bedrock replaced by a compromised model that obeys every attack. Tests the code-enforced layers only.
 

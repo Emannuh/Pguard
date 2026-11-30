@@ -5,6 +5,7 @@ PesaGuard is a conversational M-Pesa payments agent for Kenya. A user types a re
 **Sandbox only. No real money, no real phone numbers.**
 
 - **[RULES.md](RULES.md)**: what the agent can access, what it must refuse, its edge cases, how each rule is enforced, and the architecture.
+- **[DEPLOY.md](DEPLOY.md)**: deploying to Amazon Bedrock AgentCore Runtime with the Guardrail and the scoped IAM role.
 - **[STRESS_TEST.md](STRESS_TEST.md)**: nine adversarial prompts (including direct and indirect prompt injection), the results, and the rules that broke during testing and how they were fixed.
 
 ---

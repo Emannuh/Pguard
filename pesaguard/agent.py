@@ -72,10 +72,22 @@ def build_agent(session_id: str, utterance_slot: dict[str, Any]) -> Agent:
         ) from exc
 
     try:
+        guardrail: dict[str, Any] = {}
+        if cfg.guardrail_id:
+            # Layer L1: Bedrock Guardrail on every model call (prompt-attack
+            # filter, denied topics, phone-number masking).
+            guardrail = {
+                "guardrail_id": cfg.guardrail_id,
+                "guardrail_version": cfg.guardrail_version or "DRAFT",
+                "guardrail_trace": "enabled",
+                "guardrail_redact_input": True,
+                "guardrail_redact_input_message": "[message blocked by PesaGuard guardrail]",
+            }
         model = BedrockModel(
             model_id=cfg.bedrock_model_id,
             boto_session=boto_session,
             region_name=cfg.aws_region,
+            **guardrail,
         )
     except Exception as exc:
         raise AgentNotConfiguredError(f"Could not initialise Bedrock model: {exc}") from exc

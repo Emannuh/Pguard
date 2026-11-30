@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+venv/
+.venv/
+.git/
+drafts/
+eval/
+tests/
+web/
+**/__pycache__/
+.pytest_cache/
+.aws-setup.json
+.bedrock_agentcore.yaml

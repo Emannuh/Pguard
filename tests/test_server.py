@@ -25,7 +25,7 @@ def test_index_returns_html():
 
 
 def test_chat_endpoint_exists():
-    with patch("pesaguard.server._get_agent") as mock_get:
+    with patch("pesaguard.chat._get_agent") as mock_get:
         fake_agent = MagicMock()
         fake_agent.return_value = "Payment sent!"
         mock_get.return_value = fake_agent

@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import asyncio
-from collections import defaultdict
+from collections import defaultdict, deque
 
 from .models import DecisionEvent
 
 _subscribers: dict[str, list[asyncio.Queue[DecisionEvent]]] = defaultdict(list)
+_recent: dict[str, deque[dict]] = defaultdict(lambda: deque(maxlen=50))
 
 
 def subscribe(session_id: str) -> asyncio.Queue[DecisionEvent]:
@@ -25,6 +26,18 @@ def unsubscribe(session_id: str, q: asyncio.Queue[DecisionEvent]) -> None:
 
 
 def publish(event: DecisionEvent) -> None:
-    """Put an event on every queue subscribed to its session."""
+    """Record the event and put it on every queue subscribed to its session."""
+    _recent[event.session_id].append({
+        "decision": event.decision,
+        "reason": event.reason,
+        "recipient_id": event.proposed_call.recipient_id,
+        "amount_kes": event.proposed_call.amount_kes,
+        "gate_ms": round(event.gate_ms, 1),
+    })
     for q in list(_subscribers.get(event.session_id, [])):
         q.put_nowait(event)
+
+
+def recent(session_id: str) -> list[dict]:
+    """Decisions recorded for a session, oldest first (last 50)."""
+    return list(_recent.get(session_id, ()))
