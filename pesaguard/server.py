@@ -38,13 +38,33 @@ def index():
 
 @app.post("/chat", response_model=ChatResponse)
 async def chat(req: ChatRequest):
-    from .chat import handle_message
+    from .chat import handle_message, internal_error
+    from .config import get_settings
 
     loop = asyncio.get_running_loop()
+    if get_settings().agentcore_agent_arn:
+        from .remote import invoke_remote
+        try:
+            reply = await loop.run_in_executor(None, lambda: invoke_remote(req.session_id, req.message))
+        except Exception:
+            reply = internal_error("agentcore-invoke")
+        return ChatResponse(reply=reply, session_id=req.session_id)
+
     result = await loop.run_in_executor(
         None, lambda: handle_message(req.session_id, req.message, req.fault)
     )
     return ChatResponse(reply=result.reply, session_id=req.session_id)
+
+
+@app.get("/backend")
+def backend():
+    """Tell the UI where chat turns are handled (no ARNs or account ids)."""
+    from .config import get_settings
+    cfg = get_settings()
+    if cfg.agentcore_agent_arn:
+        return {"backend": "agentcore", "label": "Live on Amazon Bedrock AgentCore"}
+    return {"backend": "local", "label": "Local agent",
+            "fault_injection": cfg.enable_fault_injection}
 
 
 @app.get("/events")

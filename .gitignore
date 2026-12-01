@@ -10,3 +10,4 @@ drafts/
 .aws-setup.json
 .bedrock_agentcore.yaml
 .bedrock_agentcore/
+.venv-deploy/

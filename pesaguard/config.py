@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     bedrock_model_id: str = ""
     guardrail_id: str = ""
     guardrail_version: str = ""
+    # When set, the web UI sends chat turns to this deployed AgentCore runtime.
+    agentcore_agent_arn: str = ""
 
     decider_url: str = "http://localhost:8000"
     allow_threshold: float = 0.85

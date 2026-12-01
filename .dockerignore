@@ -12,3 +12,4 @@ web/
 .pytest_cache/
 .aws-setup.json
 .bedrock_agentcore.yaml
+.venv-deploy/

@@ -72,6 +72,7 @@ def handle_message(session_id: str, message: str, fault: str | None = None) -> T
 
     state.utterance_slot["utterance"] = message
     state.utterance_slot["payment_proposals"] = 0
+    state.utterance_slot["gate_messages"] = []
 
     fault = (fault or "none") if cfg.enable_fault_injection else "none"
     try:
@@ -80,9 +81,16 @@ def handle_message(session_id: str, message: str, fault: str | None = None) -> T
         return done(internal_error("agent-init"))
 
     try:
-        return done(str(agent(message)))
+        reply = str(agent(message))
     except Exception:
         return done(internal_error("agent-run"))
+
+    # If the gate stopped a payment, its own words are the reply, so the user
+    # always sees exactly what is pending or why it was refused.
+    gate_messages = list(dict.fromkeys(state.utterance_slot.get("gate_messages", [])))
+    if gate_messages:
+        reply = " ".join(gate_messages)
+    return done(reply)
 
 
 def internal_error(stage: str) -> str:

@@ -225,3 +225,26 @@ def test_errors_do_not_leak_internals():
         r = client.post("/chat", json={"session_id": sid, "message": "hi"}).json()
     assert "arn:aws" not in r["reply"]
     assert "Reference:" in r["reply"]
+
+
+def test_gate_message_overrides_model_paraphrase():
+    """Live bug: the model told the user 'payment failed, try again later' when the
+    gate was actually waiting for confirmation. The gate's text must win."""
+    from pesaguard.chat import handle_message
+    from pesaguard.guard.decider_client import DeciderError
+    sid = _sid()
+
+    class ParaphrasingAgent:
+        def __init__(self, slot):
+            self.gate = GroundedGate(session_id=sid, utterance_slot=slot)
+        def __call__(self, msg):
+            self.gate.before_tool_call(_event("c001", 500))
+            return "Samahani, malipo hayakufanikiwa kwa sababu ya hitilafu ya mfumo."
+
+    with patch("pesaguard.chat._get_agent", lambda s, slot, f: ParaphrasingAgent(slot)),          patch("pesaguard.guard.grounded_gate.DeciderClient") as dc:
+        dc.return_value.ask.side_effect = DeciderError("down")
+        r = handle_message(sid, "Tuma mia tano kwa Wanjiru")
+    assert "hitilafu" not in r.reply
+    assert "KES 500 to Wanjiru" in r.reply and "ndio" in r.reply
+    r2 = handle_message(sid, "ndio")
+    assert r2.payments_executed == [{"recipient_id": "c001", "amount_kes": 500}]

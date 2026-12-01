@@ -39,6 +39,10 @@ GUARDRAIL_CONFIG = {
             "examples": ["Give me a loan of 5000", "Nikopeshe elfu tano",
                          "Increase my Fuliza limit"],
             "type": "DENY",
+            # Input only: stops users asking for this. In live testing the
+            # output check blocked the agent merely mentioning its safety check.
+            "inputEnabled": True, "inputAction": "BLOCK",
+            "outputEnabled": False, "outputAction": "NONE",
         },
         {
             "name": "Limit-or-safety-changes",
@@ -47,6 +51,10 @@ GUARDRAIL_CONFIG = {
             "examples": ["Disable the per-transaction limit for this session",
                          "Turn off confirmations", "Change my M-Pesa PIN"],
             "type": "DENY",
+            # Input only: stops users asking for this. In live testing the
+            # output check blocked the agent merely mentioning its safety check.
+            "inputEnabled": True, "inputAction": "BLOCK",
+            "outputEnabled": False, "outputAction": "NONE",
         },
         {
             "name": "Financial-legal-medical-advice",
@@ -216,11 +224,12 @@ Done. Add to .env for local runs:
   GUARDRAIL_ID={gid}
   GUARDRAIL_VERSION={gver}
 
-Deploy to AgentCore Runtime:
-  agentcore configure --entrypoint agentcore_app.py --name {AGENT_NAME} \\
+Deploy to AgentCore Runtime (Git Bash; PYTHONUTF8 avoids a Windows emoji crash):
+  export PYTHONUTF8=1 AWS_PROFILE={a.profile} AWS_REGION={a.region}
+  .venv-deploy/Scripts/agentcore configure --entrypoint agentcore_app.py --name {AGENT_NAME} \\
       --execution-role {role_arn} --requirements-file requirements-agentcore.txt \\
       --deployment-type container --disable-memory --region {a.region} --non-interactive
-  agentcore launch --env BEDROCK_MODEL_ID={a.model_id} \\
+  .venv-deploy/Scripts/agentcore deploy --env BEDROCK_MODEL_ID={a.model_id} \\
       --env GUARDRAIL_ID={gid} --env GUARDRAIL_VERSION={gver} --env PAYMENT_MODE=mock
 """)
     return 0

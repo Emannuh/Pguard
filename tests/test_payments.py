@@ -49,7 +49,7 @@ def test_history_case_insensitive():
 def test_no_production_daraja_url():
     import pathlib
     root = pathlib.Path(".")
-    skip_parts = {"venv", ".git", "tests"}
+    skip_parts = {"venv", ".venv-deploy", ".git", "tests"}
     for f in root.rglob("*.py"):
         if any(p in f.parts for p in skip_parts):
             continue

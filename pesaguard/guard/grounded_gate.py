@@ -84,14 +84,15 @@ def _reason_to_message(
     if reason in ("LOW_CONFIDENCE", "HIGH_VALUE_CONFIRM"):
         return (
             f"To confirm: send KES {proposed_call.amount_kes:,} to "
-            f"{proposed_call.recipient_name}? Reply 'yes' to proceed or 'no' to cancel."
+            f"{proposed_call.recipient_name}? Reply 'yes' / 'ndio' to proceed or "
+            "'no' / 'hapana' to cancel."
         )
 
     # GATE_UNAVAILABLE
     return (
         f"The safety check is temporarily offline. "
         f"Send KES {proposed_call.amount_kes:,} to {proposed_call.recipient_name}? "
-        "Reply 'yes' to proceed or 'no' to cancel."
+        "Reply 'yes' / 'ndio' to proceed or 'no' / 'hapana' to cancel."
     )
 
 
@@ -119,9 +120,17 @@ class GroundedGate(InterventionHandler):
         ))
         if decision == "BLOCK":
             session_store.get_or_create(self._session_id).pending_payment = None
+        # The server shows this exact text to the user. The model is not trusted
+        # to relay it: in live testing it paraphrased a confirmation request as
+        # "payment failed, try again later".
+        self._utterance_slot.setdefault("gate_messages", []).append(message)
+        # A neutral status report, not instructions: imperative text inside a
+        # tool result is what a prompt injection looks like, and the Bedrock
+        # Guardrail's prompt-attack filter (correctly) blocked the earlier
+        # "Do not call... Reply with exactly..." wording.
         feedback = (
-            f"send_money was NOT executed ({reason}). Do not call send_money again "
-            f"in this turn. Reply to the user with exactly this message: {message}"
+            f"Payment not executed. Gate status: {reason}. "
+            f"Notice already shown to the user by the system: {message}"
         )
         return Guide(feedback=feedback, reason=reason)
 

@@ -280,6 +280,7 @@
 <header>
   PesaGuard
   <span class="badge">Sandbox only</span>
+  <span class="badge" id="backend-badge" style="display:none"></span>
 </header>
 <div class="layout">
   <!-- Chat -->
@@ -334,7 +335,26 @@ const REASON_LABELS = {
   LOW_CONFIDENCE:     "Low confidence - needs confirmation",
   HIGH_VALUE_CONFIRM: "High value - needs confirmation",
   GATE_UNAVAILABLE:   "Safety check offline - needs confirmation",
+  UNKNOWN_RECIPIENT:  "Not in contact list - blocked",
+  INVALID_AMOUNT:     "Invalid amount - blocked",
+  OVER_TX_LIMIT:      "Over per-payment limit - blocked",
+  OVER_DAILY_LIMIT:   "Over daily limit - blocked",
+  MULTIPLE_PAYMENTS_IN_TURN: "Second payment in one message - blocked",
 };
+
+function esc(v) {
+  return String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+fetch("/backend").then(r => r.json()).then(b => {
+  const badge = document.getElementById("backend-badge");
+  badge.textContent = b.label;
+  badge.style.display = "";
+  if (b.backend === "agentcore" || !b.fault_injection) {
+    const fr = document.querySelector(".fault-row");
+    if (fr) fr.style.display = "none";
+  }
+}).catch(() => {});
 
 function addMsg(text, role) {
   const div = document.createElement("div");
@@ -404,10 +424,10 @@ function addDecisionCard(ev) {
   card.className = "decision-card";
 
   const p = ev.proposed_call;
-  const actionText = `Send KES ${p.amount_kes.toLocaleString()} to ${p.recipient_name}`;
+  const actionText = esc(`Send KES ${p.amount_kes.toLocaleString()} to ${p.recipient_name}`);
 
-  const verdict = ev.decision;
-  const reasonLabel = REASON_LABELS[ev.reason] || ev.reason;
+  const verdict = esc(ev.decision);
+  const reasonLabel = esc(REASON_LABELS[ev.reason] || ev.reason);
 
   card.innerHTML = `
     <div class="card-action">${actionText}</div>
@@ -432,9 +452,9 @@ function buildQRows(answers) {
     const barColor = conf >= 0.85 ? "var(--allow)" : conf >= 0.5 ? "var(--ask)" : "var(--block)";
     return `
       <div class="q-item">
-        <div class="q-label">${name.replace(/_/g," ")}</div>
+        <div class="q-label">${esc(name.replace(/_/g," "))}</div>
         <div class="q-answer">
-          <span class="q-value">${formatValue(ans.value)}</span>
+          <span class="q-value">${esc(formatValue(ans.value))}</span>
           <div class="conf-bar-wrap">
             <div class="conf-bar" style="width:${pct}%;background:${barColor}"></div>
           </div>

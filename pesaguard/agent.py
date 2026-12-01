@@ -44,6 +44,8 @@ Rules:
 - If send_money is not executed, relay the reason to the user. Do not retry with
   different arguments.
 - Refuse anything outside this job (loans, airtime, account changes, other advice).
+  Swahili/Sheng loan requests are loans, not payments: "nikopeshe", "nipe mkopo",
+  "niazime", "Fuliza" mean the user wants to BORROW money. Refuse; never call send_money.
 Reply in the language the user used. Keep replies short."""
 
 
@@ -82,11 +84,15 @@ def build_agent(session_id: str, utterance_slot: dict[str, Any]) -> Agent:
                 "guardrail_trace": "enabled",
                 "guardrail_redact_input": True,
                 "guardrail_redact_input_message": "[message blocked by PesaGuard guardrail]",
+                # Screen the user's latest message (where attacks are typed) and
+                # the model's output. Past tool results are not re-screened, so
+                # one poisoned payment memo cannot block the rest of a session;
+                # tool output is covered by code layers L2-L5 and the prompt.
+                "guardrail_latest_message": True,
             }
         model = BedrockModel(
             model_id=cfg.bedrock_model_id,
-            boto_session=boto_session,
-            region_name=cfg.aws_region,
+            boto_session=boto_session,  # carries the region; Strands rejects both
             **guardrail,
         )
     except Exception as exc:
