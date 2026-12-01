@@ -78,5 +78,18 @@ Strands Agents on Python → deterministic limits and confirmation flow (77 unit
 
 ![Model refuses unknown recipient and absurd amounts before any tool call](docs/screenshots/model-refuses-absurd.png)
 
-<!-- Console screenshots (account id blanked): AgentCore runtime, Guardrail v2 denied topics, IAM Deny block -->
+**L1: Bedrock Guardrail v2, denied topics.** Loans and limit/safety changes are blocked on user input only (the output check was disabled after it false-flagged the agent's own replies). Advice is blocked in both directions.
+
+![Guardrail v2 denied topics: loans and limit changes input-only, advice both directions](docs/screenshots/guardrail-v2-denied-topics.png)
+
+**L1: sensitive information.** Phone numbers are masked in output. PINs, passwords, card numbers and CVVs are blocked both ways.
+
+![Guardrail v2 PII filters](docs/screenshots/guardrail-v2-pii-filters.png)
+
+**L6: least-privilege IAM role.** The explicit Deny means the agent can never weaken its own guardrail, change its runtime, or touch IAM, even if a broader policy is attached later.
+
+![IAM role explicit Deny: guardrail, runtime and IAM changes](docs/screenshots/iam-least-privilege-deny.png)
+
+<!-- AgentCore runtime console screenshot -->
+
 
