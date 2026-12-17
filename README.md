@@ -10,6 +10,23 @@ PesaGuard is a conversational M-Pesa payments agent for Kenya. A user types a re
 
 ---
 
+## Architecture
+
+```mermaid
+flowchart LR
+    U["User<br/>EN / SW / Sheng"] --> S["FastAPI server<br/>+ web UI"]
+    S --> A["Strands agent<br/>on AgentCore Runtime"]
+    A <--> B["Bedrock model<br/>+ Guardrail"]
+    A -- "proposes send_money" --> G{"Grounded gate<br/>hard limits + Decider 2B"}
+    G -- "ALLOW" --> P["Daraja sandbox<br/>or mock"]
+    G -- "ASK" --> S
+    G -- "BLOCK" --> A
+```
+
+The model can only propose a payment. Code-level limits and a separate classifier decide whether it runs. See **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** for the components, request sequence, eight defence layers and the AWS deployment.
+
+---
+
 ## 60-second quick start (Git Bash)
 
 ```bash
